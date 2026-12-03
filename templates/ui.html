@@ -1,4 +1,3 @@
-{# Forms and chart helpers generated with OpenAI Codex (ChatGPT). #}
 {% macro token() %}<input type="hidden" name="csrf" value="{{ session.form_token }}">{% endmacro %}
 {% macro chart_files() %}
 <script defer src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>

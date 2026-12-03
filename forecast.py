@@ -1,4 +1,4 @@
-"""Daily forecasting and budget math. Extension generated with OpenAI Codex (ChatGPT).
+"""Daily forecasting and budget math.
 All money here is in integer cents. A day with no entries contributes zero.
 """
 from calendar import monthrange

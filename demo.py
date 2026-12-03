@@ -1,4 +1,4 @@
-"""Optional relative-date demo data, generated with OpenAI Codex (ChatGPT)."""
+"""Create optional demo data with dates relative to today."""
 import secrets
 from datetime import date, timedelta
 

@@ -63,4 +63,4 @@ From the `runway` folder, run the regression suite on a disposable database.
 python3 -m unittest discover -s tests -v
 ```
 
-See `DESIGN.md` for the forecast formulas, code map, design tradeoffs and AI usage disclosure.
+See `DESIGN.md` for the forecast formulas, code map, and design tradeoffs.

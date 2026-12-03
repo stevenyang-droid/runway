@@ -1,4 +1,4 @@
-"""Bank statement preview and categorization, generated with OpenAI Codex (ChatGPT)."""
+"""Bank statement preview and categorization."""
 import csv
 import hashlib
 import io

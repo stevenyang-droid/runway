@@ -85,7 +85,6 @@ def login_required(f):
     return wrapper
 
 
-# Request validation and cent-based formatting based on help with ChatGPT.
 def parse_money(text):
     """Read nonnegative dollar input exactly. The database stores starter amounts in dollars."""
     try:

@@ -38,7 +38,7 @@ CREATE INDEX IF NOT EXISTS idx_budgets_user ON budgets (user_id);
 CREATE INDEX IF NOT EXISTS idx_categories_budget ON categories (budget_id);
 CREATE INDEX IF NOT EXISTS idx_expenses_category ON expenses (category_id);
 
--- Planning and statement-import tables generated with OpenAI Codex (ChatGPT).
+-- Planning and statement-import tables.
 -- Extending the schema preserves existing budgets and expense IDs.
 CREATE TABLE IF NOT EXISTS recurring (
     id INTEGER PRIMARY KEY,

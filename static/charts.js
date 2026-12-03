@@ -1,4 +1,3 @@
-// Runway chart configuration generated with OpenAI Codex (ChatGPT).
 // The real Chart.js distribution is served locally so the charts work offline.
 const currency = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});
 for (const canvas of document.querySelectorAll("canvas[data-kind]")) {

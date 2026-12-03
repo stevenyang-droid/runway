@@ -1,4 +1,4 @@
-"""Connect the budget ledger to the forecast, generated with OpenAI Codex (ChatGPT)."""
+"""Connect the budget ledger to the forecast."""
 from collections import defaultdict
 from itertools import accumulate
 

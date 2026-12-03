@@ -1,4 +1,4 @@
-"""Regression checks generated with OpenAI Codex (ChatGPT). Run with unittest."""
+"""Run the regression checks with unittest."""
 import io
 import os
 import re
