@@ -22,9 +22,29 @@ from statements import read_statement, words
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATABASE = os.environ.get("RUNWAY_DATABASE") or os.path.join(BASE_DIR, "runway.db")
 
+# Longest budget the app accepts (two years, allowing for a leap day).
+MAX_BUDGET_DAYS = 731
+
+def load_secret_key():
+    """Return the key Flask uses to sign session cookies.
+
+    Use the SECRET_KEY environment variable if one is set. Otherwise create a
+    random key the first time the app runs and save it in a local file, so the
+    same key is reused after every restart and users stay logged in.
+    """
+    key = os.environ.get("SECRET_KEY")
+    if key:
+        return key
+    path = os.path.join(BASE_DIR, ".secret_key")
+    if not os.path.exists(path):
+        with open(path, "w") as f:
+            f.write(secrets.token_hex(32))
+    with open(path) as f:
+        return f.read().strip()
+
+
 app = Flask(__name__)
-# Set a real SECRET_KEY environment variable before sharing or deploying this.
-app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.secret_key = load_secret_key()
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 
 
@@ -242,6 +262,8 @@ def new_budget():
             flash("Fill in a name, a total above zero, and both dates.")
         elif end < start:
             flash("The end date must be on or after the start date.")
+        elif (end - start).days > MAX_BUDGET_DAYS:
+            flash("A budget can cover at most two years.")
         elif bad_row:
             flash("Each category needs a name and an amount above zero.")
         elif not categories:

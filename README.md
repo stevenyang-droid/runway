@@ -7,26 +7,26 @@ Runway helps students stretch a fixed budget to the end of a semester, trip or p
 
 ## Run the app
 
-Use Python 3.10 or later, pip, and a web browser. The app was tested with Python 3.12, Flask 3.1 and SQLite. It uses ordinary Flask commands suitable for a CS50 Codespace. Chart.js is included in the project. No API keys, Node installation or bank connection are needed.
+Use Python 3.9 or later, pip, and a web browser. The app was tested with Python 3.12, Flask 3.1 and SQLite. It uses ordinary Flask commands suitable for a CS50 Codespace. Chart.js is included in the project. No API keys, Node installation or bank connection are needed.
 
 1. Unzip the project. Open a terminal in the directory that contains the extracted `runway` folder.
 2. Enter the project and install its dependency.
 
    ```bash
    cd runway
-   python -m pip install -r requirements.txt
+   python3 -m pip install -r requirements.txt
    ```
 
 3. To try a populated budget, run the optional command below. It prints a new demo username and password. Each run creates an independent fictional account, with dates relative to today.
 
    ```bash
-   python -m flask --app app demo
+   python3 -m flask --app app demo
    ```
 
 4. Start the app.
 
    ```bash
-   python -m flask --app app run
+   python3 -m flask --app app run
    ```
 
 5. Open the displayed address, usually `http://127.0.0.1:5000`. In a Codespace, use the forwarded link for port 5000. Log in with the demo credentials, or click **Register** and create a budget with start and end dates and at least one category. Category allocations can leave money unassigned.
@@ -60,7 +60,7 @@ Two identical purchases on the same day can be legitimate. A bank transaction ID
 From the `runway` folder, run the regression suite on a disposable database.
 
 ```bash
-python -m unittest discover -s tests -v
+python3 -m unittest discover -s tests -v
 ```
 
 See `DESIGN.md` for the forecast formulas, code map, design tradeoffs and AI usage disclosure.

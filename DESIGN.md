@@ -6,7 +6,7 @@ The supplied starter contained Flask account and budget routes, SQLite tables, e
 
 | File | Responsibility |
 | --- | --- |
-| `app.py` | Validates forms, scopes operations to a user's budget, serves pages, saves imports and applies transfers. Registration uses the team's requested explicit PBKDF2-SHA256 method. Login verifies the algorithm recorded in the stored hash. |
+| `app.py` | Validates forms, scopes operations to a user's budget, serves pages, saves imports and applies transfers. Registration uses explicit PBKDF2-SHA256 method. Login verifies the algorithm recorded in the stored hash. |
 | `schema.sql` | Preserves the four starter tables. Adds recurring schedules, saved predictions, temporary import previews and imported transaction fingerprints. |
 | `forecast.py` | Builds a calendar per category, reconciles bills to payments, fits models and calculates daily projections, limits and suggested transfers in cents. |
 | `planning.py` | Reads the ledger once per view. Converts category forecasts into chart series, saves the next day's forecast and calculates comparison metrics. |
@@ -62,7 +62,9 @@ The current implementation assumes an empty calendar day means zero spending. An
 
 | --- | --- |
 | Add a weighted forecast, automatic model choice and a forecast range. | Implemented three model candidates with rolling validation and daily low/high scenarios, and wrote tests using repeatable weekday patterns. |
-| Import bank statements and guess categories. | Implemented parsing, merchant matching, a preview and transactional deduplication. Added tests for credits, quoted fields and repeated uploads. |
+| Import bank statements and guess categories. | Implemented parsing, merchant matching, a preview and transactional deduplication. Added tests for credits, quoted fields and repeated uploads. | (Starter derived from Claude, but was altered)
 | Fix registration using an explicit password-hash method. | Applied the team's proposed PBKDF2-SHA256 call and verified registration, stored hash format and login. |
 
-**Team review to complete.** For each example, record what you personally tested, kept, modified or rejected and why. Add any other AI tools your group used in the starter or later revisions. Fill in the team names and video link in the README before submission.
+**Team review to complete.** For each example, record what you personally tested, kept, modified or rejected and why. Add any other AI tools your group used in the starter or later revisions. Fill in the team names and video link i256n the README before submission.
+
+Claude suggested used the proposed PBKDF2-SHA256 to work around MacOS Python lacking scrypt
