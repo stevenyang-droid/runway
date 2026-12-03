@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+{% import "ui.html" as ui with context %}
+{% block title %}Import a statement · Runway{% endblock %}
+{% block main %}
+<header class="pagehead"><div><h1>Import a statement</h1><p>{{ budget.name }} · {{ budget.start_date }} through {{ budget.end_date }}</p></div></header>
+{% if rows is undefined %}
+<section class="card readable"><h2>Choose a CSV</h2><p>Use a UTF-8 bank export with a date, description or merchant, and amount. If it includes a separate debit column, Runway uses that column automatically.</p>
+<p><a href="{{ url_for('sample_statement') }}">Download a sample CSV for this budget</a></p>
+<form method="post" enctype="multipart/form-data">{{ ui.token() }}
+<label>Bank statement<input type="file" name="statement" accept=".csv,text/csv" required></label>
+<label>How do purchases appear in the amount column?<select name="sign"><option value="negative">Negative amounts are spending (−12.50)</option><option value="positive">Positive amounts are spending (12.50)</option></select></label>
+<button type="submit">Preview purchases</button></form></section>
+{% else %}
+<section class="card"><div class="sectionhead"><h2>Review purchases</h2><a href="{{ url_for('import_statement') }}">Choose another file</a></div>
+<p>{{ rows|length }} to review · {{ counts.get('credits',0) }} credits or zero amounts skipped · {{ counts.get('outside',0) }} outside this budget · {{ counts.get('duplicates',0) }} already imported or repeated IDs.</p>
+{% if rows %}<p class="muted">Check each category guess. A matching manual ledger entry starts on Skip. Choose a category to keep a separate purchase.</p>
+<form method="post" action="{{ url_for('confirm_import') }}">{{ ui.token() }}<input type="hidden" name="token" value="{{ token }}">
+<div class="table-wrap"><table><thead><tr><th>Date / merchant</th><th class="num">Amount</th><th>Category</th></tr></thead><tbody>
+{% for r in rows %}{% set selected = choices[loop.index0] if choices is defined else ('skip' if r.possible_match else r.guess) %}
+<tr><td><small>{{ r.date }}</small>{{ r.note }}{% if r.possible_match %}<small>Matches a manual entry</small>{% endif %}</td><td class="num">{{ r.cents|money }}</td>
+<td><select name="category_{{ loop.index0 }}" aria-label="Category for {{ r.note }} on {{ r.date }}" required>
+<option value="">Choose a category</option>{{ ui.options(categories, selected) }}<option value="skip" {% if selected == 'skip' %}selected{% endif %}>Skip this row</option></select></td></tr>
+{% endfor %}</tbody></table></div><button type="submit">Import reviewed purchases</button></form>
+{% else %}<p class="empty">There are no new purchases to import. Check the spending sign and budget dates if you expected transactions.</p>{% endif %}
+</section>{% endif %}{% endblock %}

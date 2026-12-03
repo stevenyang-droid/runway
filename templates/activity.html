@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% import "ui.html" as ui with context %}
+{% block title %}Activity · Runway{% endblock %}
+{% block main %}
+<header class="pagehead"><div><h1>Activity</h1><p>{{ budget.name }}</p></div>
+<a class="button secondary" href="{{ url_for('import_statement') }}">Import bank CSV</a></header>
+<section class="card" id="add"><h2>Add an expense</h2>
+<form method="post" action="{{ url_for('add_expense') }}" class="form-grid">{{ ui.token() }}
+<label>Amount ($)<input name="amount" type="number" min=".01" step=".01" placeholder="0.00" required></label>
+<label>Category<select name="category_id">{{ ui.options(categories) }}</select></label>
+<label>Date<input name="date" type="date" min="{{ budget.start_date }}" max="{{ budget.end_date }}" value="{{ [budget.start_date, [budget.end_date, today]|min]|max }}" required></label>
+<label>Merchant or note<input name="note" maxlength="200" placeholder="e.g. Campus café"></label>
+<button type="submit">Add expense</button></form></section>
+<section class="card"><div class="sectionhead"><h2>Expense ledger</h2><span class="muted">{{ expenses|length }} entries</span></div>
+{% if expenses %}<div class="table-wrap"><table><thead><tr><th>Date</th><th>Category / merchant</th><th class="num">Amount</th><th></th></tr></thead>
+<tbody>{% for e in expenses %}<tr><td>{{ e.date }}{% if not budget.start_date <= e.date <= budget.end_date %}<small>Outside period</small>{% elif e.date > today %}<small>Upcoming</small>{% endif %}</td>
+<td><b>{{ e.category }}</b><small>{{ e.note }}</small></td><td class="num">{{ e.amount|usd }}</td>
+<td><div class="actions"><a href="{{ url_for('edit_expense',expense_id=e.id) }}">Edit</a>
+<form method="post" action="{{ url_for('delete_expense',expense_id=e.id) }}">{{ ui.token() }}<button class="link" type="submit">Delete</button></form></div></td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="empty">Your first expense will appear here. Enter a purchase above or import a bank statement.</p>{% endif %}
+</section>{% endblock %}

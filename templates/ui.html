@@ -1,0 +1,13 @@
+{# Forms and chart helpers generated with OpenAI Codex (ChatGPT). #}
+{% macro token() %}<input type="hidden" name="csrf" value="{{ session.form_token }}">{% endmacro %}
+{% macro chart_files() %}
+<script defer src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>
+<script defer src="{{ url_for('static', filename='charts.js') }}"></script>
+{% endmacro %}
+{% macro graph(id, kind, data, label) %}
+<div class="chart"><canvas id="{{ id }}" data-kind="{{ kind }}" aria-label="{{ label }}" role="img"></canvas></div>
+<script id="{{ id }}-data" type="application/json">{{ data|tojson }}</script>
+{% endmacro %}
+{% macro options(categories, selected=none) %}
+{% for c in categories %}<option value="{{ c.id }}" {% if selected|string == c.id|string %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+{% endmacro %}

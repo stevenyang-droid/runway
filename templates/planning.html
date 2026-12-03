@@ -1,0 +1,42 @@
+{% extends "layout.html" %}
+{% import "ui.html" as ui with context %}
+{% block title %}Planning · Runway{% endblock %}
+{% block main %}
+<header class="pagehead"><div><h1>Planning</h1><p>{{ budget.name }} · {{ plan.days[0]|nicedate }} to {{ plan.days[-1]|nicedate }}</p></div></header>
+<section class="card" id="simulator"><h2>What-if simulator</h2>
+{% if plan.remaining %}<p>Try a one-time purchase or change a category's everyday spending pace for the rest of the budget. This is a preview.</p>
+<form method="post" action="{{ url_for('planning',_anchor='simulator') }}" class="form-grid">{{ ui.token() }}
+<label>Category<select name="category_id">{{ ui.options(plan.rows, request.form.get('category_id')) }}</select></label>
+<label>One-time purchase ($)<input type="number" name="purchase" min="0" step=".01" value="{{ request.form.get('purchase','0') }}" required></label>
+<label>Change in daily pace (%)<input name="change" type="number" min="-100" max="100" step="1" value="{{ request.form.get('change','0') }}" required></label>
+<button type="submit">Run scenario</button></form>
+{% if simulation %}<div class="scenario" aria-live="polite"><h3>{{ simulation.cat.name }} scenario</h3><div class="metrics">
+<div><span>Baseline total spending</span><strong>{{ plan.expected|money }}</strong></div>
+<div><span>Simulated total spending</span><strong>{{ simulation.result|money }}</strong></div>
+<div><span>Change in spending</span><strong>{{ simulation.difference|money }}</strong></div>
+<div><span>Simulated balance</span><strong>{{ (plan.total-simulation.result)|money }}</strong></div></div>
+<p>{{ simulation.cat.name }} finishes at {{ simulation.cat.expected|money }} of {{ simulation.cat.allocation|money }}{% if simulation.cat.runout %}, reaching its limit on {{ simulation.cat.runout|nicedate }}{% endif %}.</p></div>{% endif %}
+{% else %}<p>This period has ended. Create a new budget to try future spending changes.</p>{% endif %}</section>
+
+<section class="card" id="recurring"><h2>Recurring bills</h2><p>Runway reserves weekly and monthly charges through the end of this budget. To record a payment, log or import it under the same category, date and amount, with the bill name in the note.</p>
+{% if rules %}<div class="table-wrap"><table><thead><tr><th>Bill</th><th class="num">Amount</th><th>Next scheduled date</th><th></th></tr></thead>
+<tbody>{% for r in rules %}<tr><td><b>{{ r.name }}</b><small>{{ r.category }} · {{ r.frequency }}</small></td><td class="num">{{ r.cents|money }}</td><td>{{ r.next_due|nicedate if r.next_due else 'None this period' }}</td>
+<td>{% if r.stop_date %}Ends today{% else %}<form method="post" action="{{ url_for('stop_recurring',rule_id=r.id) }}">{{ ui.token() }}<button class="link" type="submit">Stop after today</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if plan.remaining %}<form method="post" action="{{ url_for('add_recurring') }}" class="form-grid">{{ ui.token() }}
+<label>Bill name<input name="name" placeholder="e.g. Spotify" maxlength="120" required></label>
+<label>Amount ($)<input name="amount" type="number" min=".01" step=".01" required></label>
+<label>Category<select name="category_id">{{ ui.options(plan.rows) }}</select></label>
+<label>Frequency<select name="frequency"><option value="monthly">Monthly</option><option value="weekly">Weekly</option></select></label>
+<label>First due date<input name="first_due" type="date" min="{{ budget.start_date }}" max="{{ budget.end_date }}" value="{{ [budget.start_date, today.isoformat()]|max }}" required></label>
+<button type="submit">Add recurring bill</button></form>{% endif %}</section>
+
+<section class="card" id="rebalance"><h2>Rebalance suggestions</h2>
+{% if plan.remaining and suggestions %}<p>Cover projected category shortfalls using unallocated money first. A donor category keeps enough for its high-spending forecast.</p>
+<ul class="moves">{% for s in suggestions %}<li><div>Move <b>{{ s.amount|money }}</b> from <b>{{ s.source_name }}</b> to <b>{{ s.target_name }}</b>.</div>
+<form method="post" action="{{ url_for('rebalance') }}">{{ ui.token() }}
+{% for key in ['source','target','amount'] %}<input type="hidden" name="{{ key }}" value="{{ s[key] }}">{% endfor %}<button class="secondary" type="submit">Apply transfer</button></form></li>{% endfor %}</ul>
+{% if uncovered %}<p class="bad">{{ uncovered|money }} of projected category shortfalls would still need spending cuts after these transfers. See the limits on Overview.</p>{% endif %}
+{% elif not plan.remaining %}<p>This period has ended.</p>
+{% elif uncovered %}<p>No transfer is available from unallocated funds or categories with a projected surplus. Check the category spending limits on Overview.</p>
+{% else %}<p>Your categories are within their projected limits. No transfer is needed.</p>{% endif %}
+</section>{% endblock %}

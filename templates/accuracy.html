@@ -1,0 +1,17 @@
+{% extends "layout.html" %}
+{% import "ui.html" as ui with context %}
+{% block title %}Forecast accuracy · Runway{% endblock %}
+{% block scripts %}{{ ui.chart_files() }}{% endblock %}
+{% macro comparison(id, report) %}
+<div class="sectionhead"><p><b>{{ report.mae|money }}</b> average absolute daily error across {{ report.count }} completed day{{ 's' if report.count != 1 }}.</p></div>
+{{ ui.graph(id, 'accuracy', report.chart, 'Daily predicted and actual spending in dollars') }}
+<details><summary>View daily comparisons</summary><div class="table-wrap"><table><thead><tr><th>Date</th><th>Predicted</th><th>Actual</th><th>Actual minus predicted</th></tr></thead>
+<tbody>{% for day, expected, actual in report.rows|reverse %}<tr><td>{{ day }}</td><td>{{ expected|money }}</td><td>{{ actual|money }}</td><td>{{ (actual-expected)|money }}</td></tr>{% endfor %}</tbody></table></div></details>
+{% endmacro %}
+{% block main %}
+<header class="pagehead"><div><h1>Forecast accuracy</h1><p>{{ budget.name }}</p></div></header>
+<section class="card"><h2>Saved predictions vs. actual</h2><p>Each Overview visit saves a prediction for the next budget day. After that day ends, compare the last estimate saved the day before with all spending logged for that date.</p>
+{% if saved %}{{ comparison('saved', saved) }}{% else %}<p class="empty">No saved prediction has reached a completed date yet. Open Overview during your budget to start a record.</p>{% endif %}</section>
+<section class="card"><h2>Historical replay</h2><p>For each of the last 14 eligible completed dates, Runway predicts everyday spending using earlier days, then compares it with the ledger. Payments matched to recurring bills are excluded from both sides.</p>
+{% if replay %}{{ comparison('replay', replay) }}{% else %}<p class="empty">The replay starts after two budget days have ended.</p>{% endif %}</section>
+{% endblock %}

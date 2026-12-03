@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% block title %}Register · Runway{% endblock %}
+{% block main %}
+<section class="card narrow">
+    <h1>Create an account</h1>
+    <form method="post">
+        <input type="hidden" name="csrf" value="{{ session.form_token }}">
+        <label>Username
+            <input name="username" autocomplete="username" autofocus required>
+        </label>
+        <label>Password <span class="muted">(8+ characters)</span>
+            <input name="password" type="password" autocomplete="new-password" minlength="8" required>
+        </label>
+        <label>Confirm password
+            <input name="confirmation" type="password" autocomplete="new-password" required>
+        </label>
+        <button type="submit">Register</button>
+    </form>
+    <p class="muted">Already have an account? <a href="{{ url_for('login') }}">Log in</a></p>
+</section>
+{% endblock %}

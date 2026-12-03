@@ -1,0 +1,54 @@
+{% extends "layout.html" %}
+{% block title %}New budget · Runway{% endblock %}
+{% block main %}
+<section class="card">
+    <h1>Set up a budget</h1>
+    <form method="post">
+        <input type="hidden" name="csrf" value="{{ session.form_token }}">
+        <label>Budget name
+            <input name="name" placeholder="Spring semester" value="{{ form.get('name', '') }}" required>
+        </label>
+        <div class="row">
+            <label>Total ($)
+                <input name="total" type="number" step="0.01" min="0.01" value="{{ form.get('total', '') }}" required>
+            </label>
+            <label>Start date
+                <input name="start_date" type="date" value="{{ form.get('start_date', '') }}" required>
+            </label>
+            <label>End date
+                <input name="end_date" type="date" value="{{ form.get('end_date', '') }}" required>
+            </label>
+        </div>
+
+        <h2>Categories</h2>
+        <p class="muted">Split the total into categories. Anything you don't assign stays unallocated.</p>
+        <div id="category-rows">
+            {% set names = form.getlist('category_name') if form else [] %}
+            {% set amounts = form.getlist('category_amount') if form else [] %}
+            {% for i in range([names|length, 3]|max) %}
+            <div class="row category-row">
+                <label>Name
+                    <input name="category_name" placeholder="Food" value="{{ names[i] if i < names|length else '' }}">
+                </label>
+                <label>Amount ($)
+                    <input name="category_amount" type="number" step="0.01" min="0.01" value="{{ amounts[i] if i < amounts|length else '' }}">
+                </label>
+            </div>
+            {% endfor %}
+        </div>
+        <button type="button" class="secondary" id="add-category">Add another category</button>
+        <button type="submit">Create budget</button>
+    </form>
+</section>
+
+<script>
+    // Copy the last category row and blank it out to add a new one.
+    document.getElementById("add-category").addEventListener("click", function () {
+        const rows = document.querySelectorAll(".category-row");
+        const copy = rows[rows.length - 1].cloneNode(true);
+        copy.querySelectorAll("input").forEach(function (input) { input.value = ""; });
+        document.getElementById("category-rows").appendChild(copy);
+        copy.querySelector("input").focus();
+    });
+</script>
+{% endblock %}

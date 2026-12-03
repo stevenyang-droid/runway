@@ -1,0 +1,28 @@
+{% extends "layout.html" %}
+{% block title %}Edit expense · Runway{% endblock %}
+{% block main %}
+<section class="card narrow">
+    <h1>Edit expense</h1>
+    <form method="post">
+        <input type="hidden" name="csrf" value="{{ session.form_token }}">
+        <label>Amount ($)
+            <input name="amount" type="number" step="0.01" min="0.01" value="{{ '%.2f'|format(expense['amount']) }}" required>
+        </label>
+        <label>Category
+            <select name="category_id" required>
+                {% for c in categories %}
+                <option value="{{ c['id'] }}" {{ 'selected' if c['id'] == expense['category_id'] }}>{{ c['name'] }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Date
+            <input name="date" type="date" min="{{ budget.start_date }}" max="{{ budget.end_date }}" value="{{ expense['date'] }}" required>
+        </label>
+        <label>Note
+            <input name="note" maxlength="200" value="{{ expense['note'] }}">
+        </label>
+        <button type="submit">Save</button>
+        <a class="muted" href="{{ url_for('activity') }}">Cancel</a>
+    </form>
+</section>
+{% endblock %}

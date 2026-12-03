@@ -1,0 +1,56 @@
+{% extends "layout.html" %}
+{% import "ui.html" as ui with context %}
+{% block title %}{{ budget.name }} · Runway{% endblock %}
+{% block scripts %}{{ ui.chart_files() }}{% endblock %}
+{% block main %}
+<header class="pagehead"><div><h1>{{ budget.name }}</h1>
+<p>{{ plan.days[0].strftime('%b %d, %Y') }} – {{ plan.days[-1].strftime('%b %d, %Y') }}</p></div>
+<a class="button" href="{{ url_for('activity', _anchor='add') }}">Add an expense</a></header>
+
+<div class="overview-grid"><section class="hero">
+    <h2>Safe to spend today</h2>
+    <strong class="hero-value">{{ (plan.daily if plan.days[0] <= today else 0)|money }}</strong>
+    {% if today < plan.days[0] %}<p>Your budget starts {{ plan.days[0]|nicedate }}. The opening daily allowance is {{ plan.daily|money }}.</p>
+    {% elif not plan.remaining %}<p>This budget ended on {{ plan.days[-1]|nicedate }}.</p>
+    {% else %}<p>Today's share after reserving scheduled costs and spreading the available money over {{ plan.remaining }} day{{ 's' if plan.remaining != 1 }}.</p>{% endif %}
+</section>
+<section class="card summary"><h2>Budget balance</h2><dl>
+<div><dt>Total budget</dt><dd>{{ plan.total|money }}</dd></div>
+<div><dt>Spent so far</dt><dd>{{ plan.spent|money }}</dd></div>
+<div><dt>Remaining</dt><dd>{{ (plan.total - plan.spent)|money }}</dd></div>
+<div><dt>Upcoming commitments</dt><dd>{{ plan.fixed|money }}</dd></div>
+</dl></section></div>
+
+<section class="card"><div class="sectionhead"><h2>Spending over time</h2>
+<span class="muted">Cumulative dollars</span></div>
+{{ ui.graph('spending', 'spending', chart, 'Cumulative logged and projected spending with the total budget limit') }}
+<details><summary>View chart values</summary><div class="table-wrap"><table>
+<thead><tr><th>Date</th><th>Logged total</th><th>Projected total</th></tr></thead><tbody>
+{% for label in chart.labels %}{% set i = loop.index0 %}<tr><td>{{ label }}</td>
+<td>{{ chart.actual[i]|usd if chart.actual[i] is not none else '—' }}</td><td>{{ chart.expected[i]|usd if chart.expected[i] is not none else '—' }}</td></tr>{% endfor %}
+</tbody></table></div></details></section>
+
+<section class="card"><div class="sectionhead"><h2>End-of-budget forecast</h2><a href="{{ url_for('planning') }}">Try a what-if</a></div>
+<div class="metrics"><div><span>Expected spending</span><strong>{{ plan.expected|money }}</strong></div>
+<div><span>Best-case spending</span><strong>{{ plan.low|money }}</strong></div>
+<div><span>Worst-case spending</span><strong>{{ plan.high|money }}</strong></div>
+<div><span>{% if plan.expected > plan.total %}Projected shortfall{% else %}Projected left{% endif %}</span><strong class="{{ 'bad' if plan.expected > plan.total else 'good' }}">{{ (plan.total-plan.expected)|abs|money }}</strong></div></div>
+{% if plan.remaining %}
+<p class="notice">Keep flexible spending to <b>{{ plan.weekly|money }}</b> over the next {{ plan.window }} budget day{{ 's' if plan.window != 1 }}. This reserves {{ plan.fixed|money }} for upcoming commitments.</p>
+{% if plan.total < plan.spent + plan.fixed %}<p class="bad">Logged spending and commitments alone exceed this budget by {{ (plan.spent + plan.fixed - plan.total)|money }}.</p>{% endif %}
+{% if not plan.rows|selectattr('has_history')|list %}<p>There is no everyday spending on a completed day yet. For now, projected spending includes only entered purchases and scheduled bills.</p>{% endif %}
+<p class="muted">The range varies everyday spending using recent forecast errors. Logged expenses and scheduled bills stay at their entered amounts. Estimates use completed days, including days with zero spending.</p>
+{% endif %}
+</section>
+
+<section class="card"><div class="sectionhead"><h2>Category runway</h2><a href="{{ url_for('planning', _anchor='rebalance') }}">Rebalance</a></div>
+<div class="category-grid">{% for c in plan.rows %}<article class="category">
+<h3>{{ c.name }}</h3><p><b>{{ c.spent|money }}</b> of {{ c.allocation|money }} spent</p>
+<progress value="{{ [c.spent, c.allocation]|min }}" max="{{ c.allocation }}" aria-label="{{ c.name }} budget used"></progress>
+<p class="muted">{{ (c.allocation-c.spent)|money }} left · {{ c.expected|money }} projected</p>
+{% if c.runout and c.runout < plan.days[-1] %}<p class="bad"><b>{{ 'Reached its limit' if c.runout < today or (c.runout == today and c.spent >= c.allocation) else 'Projected to run out' }} {{ c.runout|nicedate }}.</b></p>
+{% elif c.expected > c.allocation %}<p class="bad"><b>{{ (c.expected-c.allocation)|money }} over by period end.</b></p>
+{% else %}<p class="good">{{ 'Within budget' if not plan.remaining else 'On track' }}</p>{% endif %}
+{% if plan.remaining %}<p>{{ c.weekly|money }} flexible limit for the next {{ plan.window }} day{{ 's' if plan.window != 1 }}.</p>{% endif %}
+<small>{{ c.model }}</small></article>{% endfor %}</div></section>
+{% endblock %}
