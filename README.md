@@ -1,7 +1,7 @@
 # Runway
 
 **Team members** — Steven Yang, Edison Chen, Gabriel Paiz-Chicas  
-**Project video** — [Add your public or unlisted video URL]
+**Project video** — https://www.youtube.com/watch?v=5K47jnechUM 
 
 Runway helps students stretch a fixed budget to the end of a semester, trip or pay period. Enter purchases, reserve upcoming bills, and see how much you can spend today. Each category has its own forecast, so you can spot a food shortfall even when the overall budget still has money.
 
