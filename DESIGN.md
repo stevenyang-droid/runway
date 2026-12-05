@@ -1,69 +1,71 @@
 # Runway design
 
-## From a purchase to a forecast
+Runway helps someone answer two questions about their budget. How much can I spend today, and where will I end up if I keep spending at this pace? We built on a Flask and SQLite starter app that already supported accounts, budgets, categories, and expenses. The starter projected spending using a single daily average. We kept its account and budget structure and expanded how the app handles spending patterns, upcoming bills, and changes a user might want to try.
 
-The supplied starter contained Flask account and budget routes, SQLite tables, expense CRUD and one average-daily-spending projection. The extended app keeps that foundation. A purchase still belongs to a category, a category to a budget and a budget to a user. The current budget is the most recently created budget for the signed-in account.
+## How a purchase reaches the dashboard
 
-| File | Responsibility |
-| --- | --- |
-| `app.py` | Validates forms, scopes operations to a user's budget, serves pages, saves imports and applies transfers. Registration uses explicit PBKDF2-SHA256 method. Login verifies the algorithm recorded in the stored hash. |
-| `schema.sql` | Preserves the four starter tables. Adds recurring schedules, saved predictions, temporary import previews and imported transaction fingerprints. |
-| `forecast.py` | Builds a calendar per category, reconciles bills to payments, fits models and calculates daily projections, limits and suggested transfers in cents. |
-| `planning.py` | Reads the ledger once per view. Converts category forecasts into chart series, saves the next day's forecast and calculates comparison metrics. |
-| `statements.py` | Reads CSVs, validates bank amounts and dates, detects duplicates and guesses categories. |
-| `templates/` and `static/` | Render the four budget views and forms. Chart.js draws locally from the same numbers available in the accessible chart tables. |
-| `demo.py` and `tests/test_runway.py` | Generate a fictional relative-date budget and exercise forecast math, imports, account isolation and the normal Flask routes. |
+Suppose a user buys lunch and enters it under Food. In `app.py`, `add_expense()` checks the date and amount and makes sure Food belongs to the user's current budget. The current budget is the most recently created one for that account. Once those checks pass, the route saves the purchase in the `expenses` table.
 
-To follow one example, start at `add_expense()` in `app.py`. The route checks the date, amount and category and saves the purchase in `expenses`. Opening Overview calls `budget_data()`, then `projection()`. The latter builds each category's model and sums its daily results. The dashboard template formats cents as dollars. Only the final chart payload uses dollar units.
+When the user opens Overview, `budget_data()` in `planning.py` reads the ledger. It passes that data to `projection()` in `forecast.py`, which forecasts each category separately and adds the daily results together. This lets Food and Rent follow different spending patterns while still contributing to one budget forecast. We keep the calculations in cents and convert to dollars for display. The Chart.js graphs and the tables below them use the same numbers, so users can read the values either way.
 
-## Forecast selection and uncertainty
+We split the rest of the work by what it does. `schema.sql` defines the original four tables and the additional tables for recurring bills, saved predictions, import previews, and duplicate detection. `statements.py` handles bank CSVs. The routes in `app.py` connect those pieces to the forms and pages in `templates/` and `static/`. We also updated registration to use `generate_password_hash(password, method="pbkdf2:sha256")`. At login, the app checks the submitted password using the method recorded in the stored hash.
 
-`estimate()` implements three candidates. The weighted moving average uses the last seven observed calendar days, including zero-spend days. The oldest value has weight 1 and the newest has weight 7 for a full window. For a shorter history the weights run from 1 through the number of observations. For example, three days of $0, $0 and $6 give a weighted estimate of $3 per day. The other candidates take an ordinary 14-day mean or average the last four matching weekdays.
+## How we choose a forecast
 
-`fit()` tests each candidate one day at a time against real, subsequent values. The first seven days can supply training data. Once ten days have finished, there are at least three comparable validation dates. The model with the smallest mean absolute error over the most recent 14 eligible dates wins. A tie favors the weighted average. Earlier in a budget the app uses the weighted average directly. This gives regular weekend purchases a chance to favor a weekday model, while keeping the model choices small enough to inspect by hand.
+Our starting model is a weighted moving average. It looks at the last seven calendar days in a category and gives more recent days more influence. With a full week of history, the oldest day gets a weight of 1 and the newest gets a weight of 7. With only three days, the weights are 1, 2, and 3. A day with no recorded spending counts as $0.
 
-The best- and worst-case daily rates use the selected rate minus or plus a spread. The spread is the larger of recent mean absolute error and 20% of the rate. Before validation is possible, the fallback error is the average absolute deviation from the weighted estimate. Flexible spending is floored at zero. Known purchases and bills stay in every scenario. This choice gives a visible range with limited data, at the cost of having no probability attached to the endpoints. On a completed budget all three totals converge to the logged amount.
+For example, suppose someone spent $0, $0, and $6 over the last three days. The estimate is `(0 × 1 + 0 × 2 + 6 × 3) / (1 + 2 + 3)`, or **$3 per day**. An ordinary average would give $2. The weighted estimate is higher because the $6 purchase happened on the most recent day.
 
-The simulator reuses `projection()` with a category, percent change and one-time purchase. It scales the flexible rate for each remaining day and applies the purchase once. It leaves the input rows intact. Other categories' forecasts follow their original pace.
+A recent average works for some habits, but consider someone who buys groceries every Saturday. Their last few days of spending may tell us less about next Saturday than their previous Saturdays do. That is why `estimate()` supports two other options. One takes an ordinary average over the last 14 days. The other averages the last four occurrences of the weekday being predicted.
 
-## Recurring bills and a double-counting challenge
+To choose among them, `fit()` goes back through completed days and asks what each model would have predicted using only the information available before that day. It then measures how many cents each prediction missed by, whether it was too high or too low. The model with the smallest average miss, called mean absolute error, wins. The app allows seven days for initial history and needs at least three later days to compare predictions. Once ten days are complete, it can choose a model using up to the latest 14 eligible comparison days. Until then, it uses the weighted average. The weighted average also wins a tie if it is among the best-scoring models.
 
-A naive implementation adds future subscriptions to the forecast after averaging the entire expense ledger. A weekly $5 pass would then appear twice, once through its historical contribution to the daily rate and once as a scheduled cost.
+## What the forecast range and simulator mean
 
-`daily_ledger()` addresses this by matching a due occurrence to one expense in the same category with the same date and exact amount, and with the schedule name in the expense note. It consumes that match once. A posted bill remains in actual spending and leaves the flexible training series. An unpaid occurrence today or later enters the forecast once. A future-dated ledger expense also reserves money. The regression suite checks that posting an exactly matched charge leaves projected final spending and the safe-to-spend allowance unchanged. It also covers two equal bills with only one posted payment.
+The dashboard shows a lower and upper spending estimate alongside the main forecast. To set the distance on either side, we use whichever is larger: the model's recent average miss or 20% of its predicted daily rate. When there is too little history to score the model, we use the average distance between the observed values and the weighted estimate as the fallback error.
 
-One boundary bug turned up during implementation. A starter database can contain a purchase outside its budget dates. The first version filtered the chart by date but could still count such a purchase toward today's allowance before the budget started. Filtering in `daily_ledger()` fixed both calculations at their shared input. The test `test_out_of_period_legacy_entry_never_enters_forecast` compares the complete plan with and without that purchase.
+Only flexible spending changes across the three scenarios, and its daily rate can only go as low as zero. Purchases already recorded and bills already scheduled count in every scenario. The endpoints show how the budget would look at a lower or higher spending pace. We do not assign a probability to either outcome. Once the budget period is over, all three totals equal the recorded spending.
 
-A fuzzy match across dates could catch some late bank postings. It could also consume an unrelated purchase. Exact matching makes the assumption inspectable. The person entering a late or differently named bill can reconcile its date and note in Activity. Monthly recurrence is generated from the original anchor so a February payment cannot shift every subsequent payment.
+The what-if simulator calls the same `projection()` function as the dashboard. A user can try something like “What if I spend 20% less on Food for the rest of the budget and make one extra $30 purchase?” The simulator adjusts Food's flexible rate for each remaining day and adds the $30 once. Other categories keep their original pace, and trying the scenario leaves the saved budget intact.
 
-## Allowances and rebalancing
+## How we avoid counting a bill twice
 
-`limits()` starts with the balance after actual spending and future commitments, adds back today's flexible purchases to obtain the start-of-day pool, divides by days remaining, then subtracts today's flexible purchases. For example, $75 available at the start of a ten-day stretch gives $7.50 for today and $52.50 for the next seven days. After a $5 purchase today, the two amounts become $2.50 and $47.50. This prevents a purchase from receiving a fresh share of today's allowance on each refresh.
+One challenge was deciding what to do when a scheduled bill also appears in the expense history. For example, if a weekly $5 pass contributes to the daily spending average and we also add the next $5 payment as a scheduled bill, the forecast effectively budgets for the pass twice.
 
-`rebalances()` prioritizes the largest projected shortfall, using unallocated funds first. Category donors preserve their high-case requirement and at least one cent of allocation. The algorithm reduces a donor's proposed balance after every suggestion so several recipients cannot claim the same money. Applying a suggestion acquires a database write lock, recalculates the current suggestions and checks the requested source, target and amount. A stale repeat is rejected. Keeping this as an explicit action lets the user decide which allocations actually change.
+`daily_ledger()` handles this by trying to match each scheduled payment to a recorded expense. The category, date, and amount must match, and the expense note must contain the schedule name. Each expense can satisfy one scheduled payment. A matched payment still counts toward actual spending, but the app removes it from the data used to estimate flexible spending. A bill due today or later that has not been paid yet is included as an upcoming cost. The app also sets money aside for expenses entered with a future date.
 
-## CSV review before posting
+We tested this by comparing a budget immediately before and after posting a matching bill. Both the projected final total and today's safe-to-spend amount should stay the same because the forecast had already accounted for the payment. We also tested a case with two identical bills and one posted expense. One bill should still be outstanding.
 
-Each upload creates a short-lived preview scoped to one budget. The signed-in user reviews each guessed category or skips the purchase. Exact past merchant choices take precedence over category-name and merchant keyword rules. Unknown merchants require a choice. Preview data stays server-side so a browser only submits category choices and the preview token.
+Exact matching has a tradeoff. If a bank posts a bill a day late, the app can miss the match. Users can correct the date or note in Activity. For monthly bills, we calculate each occurrence from the original scheduled date so a shorter month like February does not permanently shift the schedule.
 
-Confirmation inserts reviewed rows and their unique fingerprints in one SQLite transaction. A retry never posts a consumed preview twice. Keeping a bank ID when available improves matching across exports. Otherwise the fingerprint uses the date, normalized merchant, amount and occurrence number. The occurrence number keeps two equal purchases within one file distinct. Without bank IDs, two partly overlapping exports can contain purchases the data cannot distinguish. Manual entries with matching date, merchant and amount are surfaced during review.
+A separate bug involved older databases that contained a purchase outside the budget period. The chart filtered out the purchase, but it could still affect the allowance shown before the budget began. We moved the date check into `daily_ledger()`, where both calculations get their data. The test `test_out_of_period_legacy_entry_never_enters_forecast` checks that the full plan comes out the same with or without that purchase.
 
-## Measuring accuracy
+## How much is safe to spend?
 
-Saved estimates and reconstructed tests serve different purposes. `record_tomorrow()` stores the next day's all-spending estimate when Overview is opened. Its key is the budget and target date. Another visit the same day may update that estimate. The next calendar day writes a different key. Only completed target dates appear in `accuracy()`, which compares each frozen estimate against the actual ledger and reports mean absolute error in dollars.
+`limits()` works out how much money is available after recorded spending and future commitments. To calculate today's allowance, it adds back any flexible spending from today, divides that start-of-day amount across the remaining days, and then subtracts what the user has already spent today.
 
-A new account has no saved prediction history. The historical replay lets users evaluate up to 14 completed days by selecting and fitting a model with only earlier values available for each date. It compares discretionary spending with discretionary spending, using the current ledger and bill-matching rules. Editing old purchases can therefore change a replay. The interface labels both methods explicitly.
+For example, if there is $75 available at the start of a ten-day stretch, the user has $7.50 for today and $52.50 for the next seven days, including today. If they spend $5 on lunch, those figures drop to $2.50 and $47.50. Adding the $5 back before dividing matters because it lets us recover the original daily allowance and show exactly how much of it lunch used up.
 
-## Looking back
+If a category is projected to go over budget, `rebalances()` looks at the largest projected shortfall first. It starts with money the user has not assigned to any category. If more is needed, it looks for a category that can cover its own higher spending estimate and still contribute. A contributing category keeps at least one cent of its allocation. After each suggestion, the app reduces the amount that source can offer, which prevents it from promising the same dollars to two categories.
 
-The current implementation assumes an empty calendar day means zero spending. An incomplete bank import can therefore produce an optimistic forecast. A future iteration could let users confirm the dates covered by their statements. Recurrence matching would also benefit from a way to explicitly link a late bank posting to its scheduled bill.
+The user decides whether to apply a transfer. When they do, the app takes a database write lock, recalculates the suggestions, and checks the source, destination, and amount again. If another change has made the suggestion stale, the transfer is rejected.
 
-**Team reflection to complete.** Describe one decision you would personally change after trying the finished app and one improvement you would prioritize. Add a challenge your group personally diagnosed if it differs from the implementation case above.
+## How CSV imports work
 
-## Implementation summary
+Uploading a bank statement opens a review page before anything is added to the budget. For each purchase, the app first checks whether the user has categorized that exact merchant before. If it has no previous choice to use, it tries category names and merchant keywords. The user can accept a guess, change it, or skip the row. An unknown merchant needs a category before it can be imported.
 
-| Feature | Implementation |
-| --- | --- |
-| Add a weighted forecast, automatic model choice and a forecast range. | Implemented three model candidates with rolling validation and daily low/high scenarios, and wrote tests using repeatable weekday patterns. |
-| Import bank statements and guess categories. | Implemented parsing, merchant matching, a preview and transactional deduplication. Added tests for credits, quoted fields and repeated uploads. |
-| Fix registration using an explicit password-hash method. | Applied the team's proposed PBKDF2-SHA256 call and verified registration, stored hash format and login. |
+The preview is temporary, belongs to one budget, and stays on the server. When the user confirms, the browser sends back the preview token and the user's category choices. SQLite saves the selected transactions and their duplicate-checking identifiers together. This prevents a second click or a retried request from importing the same preview twice.
+
+When the bank provides a transaction ID, we keep it so the same purchase can be recognized in another export. Otherwise, we use the date, normalized merchant name, amount, and occurrence number. The occurrence number matters if someone makes two identical purchases at the same store on the same day. Both can appear in one file and still be imported separately. Partially overlapping files are harder to reconcile when the bank provides no IDs. The review page also flags purchases that resemble an expense the user entered manually.
+
+## How users can check accuracy
+
+Runway shows accuracy in two ways. The first uses predictions the app actually saved. When someone opens Overview, `record_tomorrow()` saves the next day's total spending estimate. Opening Overview again that day can update it. Once the target day is over, `accuracy()` compares the saved estimate with what the user recorded and reports the average miss in dollars. This answers, “How close were the predictions I actually saw?”
+
+A new account may have imported spending history without having any saved forecasts. For that case, the app can replay up to 14 completed days. For each day, it selects and fits a model using only earlier spending, then compares the prediction with that day's actual flexible spending. This answers a different question: “How would the model have done on the history I have now?” Editing an old expense can change the replay because the app rebuilds it from the current ledger.
+
+## Testing and what we would improve
+
+`demo.py` creates a fictional budget with dates relative to the day it runs. In `tests/test_runway.py`, we check the forecast math, repeated weekday patterns, CSV imports, registration and login, and the routes users follow in Flask. We also check that one account cannot access another account's budget. Some of the most useful tests follow an everyday action all the way through, such as importing the same statement twice or posting a bill that was already in the forecast.
+
+One decision worth revisiting is how we handle empty days. Right now, a day without an expense counts as zero spending. That makes sense if the user recorded everything, but a missing week in a bank statement can make the forecast look too optimistic. We would prioritize letting users confirm which dates their statements cover so the app can distinguish a genuine $0 day from a gap in the records. We would also give users a way to link a late bank charge directly to its scheduled bill. That would solve the late-payment problem without forcing someone to change the date on an otherwise accurate expense.
