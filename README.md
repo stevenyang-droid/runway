@@ -1,38 +1,44 @@
 # Runway
 
 **Team members** — Steven Yang, Edison Chen, Gabriel Paiz-Chicas  
-**Project video** — https://www.youtube.com/watch?v=5K47jnechUM 
+**Project video** — [CS50 Runway Project Pitch](https://www.youtube.com/watch?v=5K47jnechUM)
 
-Runway helps students stretch a fixed budget to the end of a semester, trip or pay period. Enter purchases, reserve upcoming bills, and see how much you can spend today. Each category has its own forecast, so you can spot a food shortfall even when the overall budget still has money.
+Runway helps students track and stretch a fixed budget to the end of a semester, trip or pay period. You can enter purchases, reserve upcoming bills, and see how much you can spend today. Each category has its own forecast, so you can see a food shortfall even when the overall budget still has money.
 
 ## Run the app
 
-Use Python 3.12, pip, and a web browser. The app was tested with Python 3.12, Flask 3.1 and SQLite. It uses ordinary Flask commands suitable for the CS50 Codespace. Chart.js is included in the project. No API keys, Node installation or bank connection are needed.
+Use Python 3.12 with `pip` and `venv`, and a web browser. The app was tested with Python 3.12, Flask 3.1 and Python's built-in SQLite support. The commands below work on macOS and in a CS50 Codespace. Chart.js is included. Setup doesn't require any API keys, Node installation, or bank connection.
 
-1. Unzip the project. In VS Code, open the folder that contains "app.py" and "requirements.txt".
-2. Select Terminal, then New Terminal, and install Flask by running:
+1. Unzip the project. In VS Code, open the folder that directly contains `app.py` and `requirements.txt`.
+2. Select **Terminal → New Terminal**. Run these commands to create a virtual environment beside the project folder, activate it, and install Flask.
 
    ```bash
-   python3 -m pip install -r requirements.txt
+   python3 -m venv ../runway-venv
+   source ../runway-venv/bin/activate
+   python -m pip install -r requirements.txt
    ```
 
 3. To try a populated budget, run the optional command below. It prints a new demo username and password. Each run creates an independent fictional account, with dates relative to today.
 
    ```bash
-   python3 -m flask --app app demo
+   python -m flask --app app demo
    ```
 
 4. Start the app.
 
    ```bash
-   python3 -m flask --app app run
+   python -m flask --app app run
    ```
 
-5. Open the displayed address, usually `http://127.0.0.1:5000`. In a Codespace, use the forwarded link for port 5000. Log in with the demo credentials, or click **Register** and create a budget with start and end dates and at least one category. Category allocations can leave money unassigned.
+5. Open the address Flask prints, usually `http://127.0.0.1:5000`. In a Codespace, open the forwarded link for that port. You should see the Runway login page. Then, sign in with the demo credentials, or click 'Register' and create a budget with start and end dates and at least one category. Category allocations can leave money unassigned.
 
-The first launch creates `runway.db` beside `app.py`. An existing starter database placed there is extended automatically. By default, Runway saves its session signing key in ".secret_key" and reuses it after restarts, so restarting the server does not sign users out. Budgets remain saved in SQLite.
+If port 5000 is already in use, run `python -m flask --app app run --port 5001` and open `http://127.0.0.1:5001` locally. Press Ctrl+C in the terminal to stop Flask. In a new terminal, return to the folder containing `app.py` and run `source ../runway-venv/bin/activate` before starting Flask again.
 
-## A five-minute walkthrough
+### Configuration
+
+The first launch creates `runway.db` beside `app.py` and initializes its tables. If you place an existing starter database there, Runway extends its tables automatically and keeps the saved budgets. By default, it also creates `.secret_key` beside `app.py` and reuses it across restarts, so existing sessions remain valid. To override the defaults, set `RUNWAY_DATABASE` to a writable SQLite file path and `SECRET_KEY` to a private key before running the demo or starting Flask. If you use either setting, use the same value for both commands.
+
+## A short walkthrough
 
 1. **Overview.** Look at today's safe-to-spend amount, then hover over a point on the cumulative spending chart. The dotted budget line shows the total available. The category cards show which allocation will run out first and when. Each card names the selected forecasting model.
 2. **Activity.** Enter a purchase, edit its amount, then return to Overview. Purchases dated in the future appear as upcoming commitments. The starter's out-of-period entries remain visible in the ledger and are labeled.
@@ -56,10 +62,10 @@ Two identical purchases on the same day can be legitimate. A bank transaction ID
 
 ## Verification
 
-From the `runway` folder, run the regression suite on a disposable database.
+From the folder containing `app.py` with the virtual environment active, run the regression suite. The tests use temporary databases.
 
 ```bash
-python3 -m unittest discover -s tests -v
+python -m unittest discover -s tests -v
 ```
 
 See `DESIGN.md` for the forecast formulas, code map, and design tradeoffs.

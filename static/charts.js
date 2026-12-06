@@ -1,4 +1,5 @@
 // The real Chart.js distribution is served locally so the charts work offline.
+Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
 const currency = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});
 for (const canvas of document.querySelectorAll("canvas[data-kind]")) {
     const data = JSON.parse(document.getElementById(canvas.id + "-data").textContent);
