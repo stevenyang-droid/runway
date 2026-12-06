@@ -2,13 +2,27 @@
 
 Runway helps someone answer two questions about their budget. How much can I spend today, and where will I end up if I keep spending at this pace? We built on a Flask and SQLite starter app that already supported accounts, budgets, categories, and expenses. The starter projected spending using a single daily average. We kept its account and budget structure and expanded how the app handles spending patterns, upcoming bills, and changes a user might want to try.
 
-## How a purchase reaches the dashboard
+## Overview. How a purchase reaches the dashboard
 
 Suppose a user buys lunch and enters it under Food. In `app.py`, `add_expense()` checks the date and amount and makes sure Food belongs to the user's current budget. The current budget is the most recently created one for that account. Once those checks pass, the route saves the purchase in the `expenses` table.
 
-When the user opens Overview, `budget_data()` in `planning.py` reads the ledger. It passes that data to `projection()` in `forecast.py`, which forecasts each category separately and adds the daily results together. This lets Food and Rent follow different spending patterns while still contributing to one budget forecast. We keep the calculations in cents and convert to dollars for display. The Chart.js graphs and the tables below them use the same numbers, so users can read the values either way.
+When the user opens Overview, "dashboard()" in "app.py" calls "budget_data()" in "planning.py" to read the ledger. The route then passes that data to "projection()" in "forecast.py", which forecasts each category separately and adds the daily results together. This lets Food and Rent follow different spending patterns while still contributing to one budget forecast. We keep the calculations in cents and convert to dollars for display. The Chart.js graphs and the tables below them use the same numbers, so users can read the values either way.
 
 We split the rest of the work by what it does. `schema.sql` defines the original four tables and the additional tables for recurring bills, saved predictions, import previews, and duplicate detection. `statements.py` handles bank CSVs. The routes in `app.py` connect those pieces to the forms and pages in `templates/` and `static/`. We also updated registration to use `generate_password_hash(password, method="pbkdf2:sha256")`. At login, the app checks the submitted password using the method recorded in the stored hash.
+
+## Key design decisions
+
+*Choose a forecasting model for each category.* 
+
+The starter used one daily average. That works for fairly steady spending, but a student who buys groceries every Saturday has a pattern that a daily average can miss. Runway compares three models using past prediction errors. The tradeoff is that a new budget needs ten completed days before the app has enough history to choose among them, so it starts with the weighted average.
+
+*Match recurring bills using exact details.*
+
+Allowing a payment to match a bill a few days before or after its due date could catch late bank postings. It could also match an unrelated purchase for the same amount. We use the category, exact date, exact amount, and schedule name in the note. That makes it easier to explain why a payment matched, although a late posting can require a manual correction.
+
+*Distinguish identical purchases during CSV import.*
+
+Using only the date, merchant, and amount would treat two $5 coffees bought at the same café on the same day as one purchase. When the bank supplies no transaction ID, we include an occurrence number in the fingerprint so both rows can be imported. The limitation is that partially overlapping exports can still be ambiguous if each contains only one of those purchases.
 
 ## How we choose a forecast
 
@@ -38,7 +52,9 @@ We tested this by comparing a budget immediately before and after posting a matc
 
 Exact matching has a tradeoff. If a bank posts a bill a day late, the app can miss the match. Users can correct the date or note in Activity. For monthly bills, we calculate each occurrence from the original scheduled date so a shorter month like February does not permanently shift the schedule.
 
-A separate bug involved older databases that contained a purchase outside the budget period. The chart filtered out the purchase, but it could still affect the allowance shown before the budget began. We moved the date check into `daily_ledger()`, where both calculations get their data. The test `test_out_of_period_legacy_entry_never_enters_forecast` checks that the full plan comes out the same with or without that purchase.
+## A challenge we overcame
+
+A separate bug involved older databases that contained a purchase outside the budget period. The chart filtered out the purchase, but it could still affect the allowance shown before the budget began. We figured that the problem had to do with not recognizing the date within the budgeted period. We got a suggestion from OpenAI/Chatgpt after troubleshooting ourselves for a bit. We then moved the date check into `daily_ledger()`, where both calculations get their data. The test `test_out_of_period_legacy_entry_never_enters_forecast` checks that the full plan comes out the same with or without that purchase.
 
 ## How much is safe to spend?
 
@@ -64,8 +80,28 @@ Runway shows accuracy in two ways. The first uses predictions the app actually s
 
 A new account may have imported spending history without having any saved forecasts. For that case, the app can replay up to 14 completed days. For each day, it selects and fits a model using only earlier spending, then compares the prediction with that day's actual flexible spending. This answers a different question: “How would the model have done on the history I have now?” Editing an old expense can change the replay because the app rebuilds it from the current ledger.
 
-## Testing and what we would improve
+## Testing
 
 `demo.py` creates a fictional budget with dates relative to the day it runs. In `tests/test_runway.py`, we check the forecast math, repeated weekday patterns, CSV imports, registration and login, and the routes users follow in Flask. We also check that one account cannot access another account's budget. Some of the most useful tests follow an everyday action all the way through, such as importing the same statement twice or posting a bill that was already in the forecast.
 
-One decision worth revisiting is how we handle empty days. Right now, a day without an expense counts as zero spending. That makes sense if the user recorded everything, but a missing week in a bank statement can make the forecast look too optimistic. We would prioritize letting users confirm which dates their statements cover so the app can distinguish a genuine $0 day from a gap in the records. We would also give users a way to link a late bank charge directly to its scheduled bill. That would solve the late-payment problem without forcing someone to change the date on an otherwise accurate expense.
+## Looking back
+
+If we started over, we would trach which dates a bank statement covers from the beginning. Right now, a day without an expense counts as zero spending. That makes sense if the user recorded everything, but a missing week in a bank statement can make the forecast look too optimistic. We would prioritize letting users confirm which dates their statements cover so the app can distinguish a genuine $0 day from a gap in the records. We would also give users a way to link a late bank charge directly to its scheduled bill. That would solve the late-payment problem without forcing someone to change the date on an otherwise accurate expense.
+
+## AI Disclosure
+
+We used tools such as ChatGPT and Claude to assist us on forecasting, CSV importing, and registration fixes.
+
+*Forecasting.*
+
+We wanted a weighted moving average and a way to choose the best forecast for each spending category, but were not particularly sure in how to go about that.
+We asked chatGPT for steps, and walking us through it, it wrote a code that compares three models by checking how far their predictions missed actual spending on the past days. We kept this approach as different categories may follow different patterns of scheduled. For example, someone may only buy groceries on Saturday and coffee every few days or so.
+
+
+*CSV importing.* 
+
+We asked ChatGPT for assistance on importing bank statements. It provided us an importer that suggests categoriws, shows a preview, and checks transaction fingerprints for possible duplicates. We kept the preview because a merchant name alone can be ambiguous. A user can correct a guess before the purchase affects their budget.
+
+*Registration.* 
+
+We thought of using "generate_password_hash(password)", which let Werkzeug choose the password-hashing method. We then asked ChatGPT/Codex to test it to see if there were no errors. ChatGPT pointed out that if our team could not run scrypt, then it could possibly prevent users from registering. ChatGPT recommended using "generate_password_hash(password, method="pbkdf2:sha256") which would mitigate the issue of incompatibility. We checked the change by registering a new account and logging in with the same password.

@@ -7,13 +7,12 @@ Runway helps students stretch a fixed budget to the end of a semester, trip or p
 
 ## Run the app
 
-Use Python 3.9 or later, pip, and a web browser. The app was tested with Python 3.12, Flask 3.1 and SQLite. It uses ordinary Flask commands suitable for a CS50 Codespace. Chart.js is included in the project. No API keys, Node installation or bank connection are needed.
+Use Python 3.12, pip, and a web browser. The app was tested with Python 3.12, Flask 3.1 and SQLite. It uses ordinary Flask commands suitable for the CS50 Codespace. Chart.js is included in the project. No API keys, Node installation or bank connection are needed.
 
-1. Unzip the project. Open a terminal in the directory that contains the extracted `runway` folder.
-2. Enter the project and install its dependency.
+1. Unzip the project. In VS Code, open the folder that contains "app.py" and "requirements.txt".
+2. Select Terminal, then New Terminal, and install Flask by running:
 
    ```bash
-   cd runway
    python3 -m pip install -r requirements.txt
    ```
 
@@ -31,7 +30,7 @@ Use Python 3.9 or later, pip, and a web browser. The app was tested with Python 
 
 5. Open the displayed address, usually `http://127.0.0.1:5000`. In a Codespace, use the forwarded link for port 5000. Log in with the demo credentials, or click **Register** and create a budget with start and end dates and at least one category. Category allocations can leave money unassigned.
 
-The first launch creates `runway.db` beside `app.py`. An existing starter database placed there is extended automatically. Optional settings are `RUNWAY_DATABASE` for an alternate file path and `SECRET_KEY` for a stable, private session-signing key. With the default local settings, restarting the server signs users out. Their budgets remain in SQLite.
+The first launch creates `runway.db` beside `app.py`. An existing starter database placed there is extended automatically. By default, Runway saves its session signing key in ".secret_key" and reuses it after restarts, so restarting the server does not sign users out. Budgets remain saved in SQLite.
 
 ## A five-minute walkthrough
 
