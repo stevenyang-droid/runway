@@ -4,9 +4,9 @@ Runway helps someone answer two questions about their budget. How much can I spe
 
 ## How a purchase reaches the dashboard
 
-Suppose a user buys lunch and enters it under Food. In `app.py`, `add_expense()` checks the date and amount and makes sure Food belongs to the user's current budget. The current budget is the most recently created one for that account. Once those checks pass, the route saves the purchase in the `expenses` table.
+Let's suppose a user buys lunch and enters it under Food. In `app.py`, `add_expense()` checks the date and amount and makes sure Food belongs to the user's current budget. The current budget is the most recently created one for that account. Once those checks pass, the route saves the purchase in the `expenses` table.
 
-When the user opens Overview, `budget_data()` in `planning.py` reads the ledger. It passes that data to `projection()` in `forecast.py`, which forecasts each category separately and adds the daily results together. This lets Food and Rent follow different spending patterns while still contributing to one budget forecast. We keep the calculations in cents and convert to dollars for display. The Chart.js graphs and the tables below them use the same numbers, so users can read the values either way.
+When the user opens Overview, `dashboard()` in `app.py` calls `budget_data()` in `planning.py` to load the categories, expenses, and recurring bills for that budget. The route passes those records to `projection()` in `forecast.py`, which forecasts each category separately and adds the daily results together. This lets Food and Rent follow different spending patterns while still contributing to one budget forecast. We calculate forecasts in cents and convert to dollars for display. The Chart.js graphs and the tables below them use the same numbers, so users can read the values either way.
 
 We split the rest of the work by what it does. `schema.sql` defines the original four tables and the additional tables for recurring bills, saved predictions, import previews, and duplicate detection. `statements.py` handles bank CSVs. The routes in `app.py` connect those pieces to the forms and pages in `templates/` and `static/`. We also updated registration to use `generate_password_hash(password, method="pbkdf2:sha256")`. At login, the app checks the submitted password using the method recorded in the stored hash.
 
@@ -14,11 +14,13 @@ We split the rest of the work by what it does. `schema.sql` defines the original
 
 Our starting model is a weighted moving average. It looks at the last seven calendar days in a category and gives more recent days more influence. With a full week of history, the oldest day gets a weight of 1 and the newest gets a weight of 7. With only three days, the weights are 1, 2, and 3. A day with no recorded spending counts as $0.
 
-For example, suppose someone spent $0, $0, and $6 over the last three days. The estimate is `(0 × 1 + 0 × 2 + 6 × 3) / (1 + 2 + 3)`, or **$3 per day**. An ordinary average would give $2. The weighted estimate is higher because the $6 purchase happened on the most recent day.
+For example, suppose someone spent $0, $0, and $6 over the last three days. The estimate is `(0 * 1 + 0 * 2 + 6 * 3) / (1 + 2 + 3)`, or **$3 per day**. An ordinary average would give $2. The weighted estimate is higher because the $6 purchase happened on the most recent day.
 
 A recent average works for some habits, but consider someone who buys groceries every Saturday. Their last few days of spending may tell us less about next Saturday than their previous Saturdays do. That is why `estimate()` supports two other options. One takes an ordinary average over the last 14 days. The other averages the last four occurrences of the weekday being predicted.
 
 To choose among them, `fit()` goes back through completed days and asks what each model would have predicted using only the information available before that day. It then measures how many cents each prediction missed by, whether it was too high or too low. The model with the smallest average miss, called mean absolute error, wins. The app allows seven days for initial history and needs at least three later days to compare predictions. Once ten days are complete, it can choose a model using up to the latest 14 eligible comparison days. Until then, it uses the weighted average. The weighted average also wins a tie if it is among the best-scoring models.
+
+A single daily average is simpler to calculate and explain. Comparing three models takes more history, but it lets a category with a regular Saturday expense use a different forecast from a category with recent changes in spending.
 
 ## What the forecast range and simulator mean
 
@@ -36,7 +38,7 @@ One challenge was deciding what to do when a scheduled bill also appears in the 
 
 We tested this by comparing a budget immediately before and after posting a matching bill. Both the projected final total and today's safe-to-spend amount should stay the same because the forecast had already accounted for the payment. We also tested a case with two identical bills and one posted expense. One bill should still be outstanding.
 
-Exact matching has a tradeoff. If a bank posts a bill a day late, the app can miss the match. Users can correct the date or note in Activity. For monthly bills, we calculate each occurrence from the original scheduled date so a shorter month like February does not permanently shift the schedule.
+Matching within a window of dates could recognize a bill posted a day late. It could also mistake an unrelated purchase with the same name and amount for a payment. The exact date rule makes it easier to see why a bill matched, with the tradeoff that late charges may need review in Activity. For monthly bills, we calculate each occurrence from the original scheduled date so a shorter month like February does not permanently shift the schedule.
 
 A separate bug involved older databases that contained a purchase outside the budget period. The chart filtered out the purchase, but it could still affect the allowance shown before the budget began. We moved the date check into `daily_ledger()`, where both calculations get their data. The test `test_out_of_period_legacy_entry_never_enters_forecast` checks that the full plan comes out the same with or without that purchase.
 
@@ -54,9 +56,11 @@ The user decides whether to apply a transfer. When they do, the app takes a data
 
 Uploading a bank statement opens a review page before anything is added to the budget. For each purchase, the app first checks whether the user has categorized that exact merchant before. If it has no previous choice to use, it tries category names and merchant keywords. The user can accept a guess, change it, or skip the row. An unknown merchant needs a category before it can be imported.
 
+Importing immediately with the suggested categories would save a step. The preview adds a confirmation step so users can correct a bad guess before it affects their category balances and forecasts.
+
 The preview is temporary, belongs to one budget, and stays on the server. When the user confirms, the browser sends back the preview token and the user's category choices. SQLite saves the selected transactions and their duplicate-checking identifiers together. This prevents a second click or a retried request from importing the same preview twice.
 
-When the bank provides a transaction ID, we keep it so the same purchase can be recognized in another export. Otherwise, we use the date, normalized merchant name, amount, and occurrence number. The occurrence number matters if someone makes two identical purchases at the same store on the same day. Both can appear in one file and still be imported separately. Partially overlapping files are harder to reconcile when the bank provides no IDs. The review page also flags purchases that resemble an expense the user entered manually.
+`read_statement()` in `statements.py` uses the bank's transaction ID to compute a SHA-256 fingerprint when an ID is available. Otherwise, it hashes the date, normalized merchant name, amount, and occurrence number. The occurrence number lets two identical purchases in one file have distinct fingerprints. On confirmation, `confirm_import()` stores the fingerprint with the budget and expense IDs in `imported_rows`. Partially overlapping files are harder to reconcile when the bank provides no IDs. The review page also flags purchases that resemble an expense the user entered manually.
 
 ## How users can check accuracy
 
