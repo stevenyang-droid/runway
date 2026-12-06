@@ -94,12 +94,11 @@ If we started over, we would track which dates a bank statement covers from the 
 
 ## AI Disclosure
 
-We used ChatGPT/Codex and Claude during development. ChatGPT/Codex generated substantial parts of the forecasting and CSV import code, planning routes, charts, responsive templates, demo, and tests. We also used ChatGPT to draft and revise our documentation and to walk us through the code.
+We used ChatGPT/Codex during development. ChatGPT/Codex generated substantial parts of the forecasting and CSV import code, planning routes, charts, responsive templates, demo, and tests. We also used ChatGPT to draft and revise our documentation and to walk us through the code.
 
 *Forecasting.*
 
-We wanted a weighted moving average and a way to choose the best forecast for each spending category, and wanted help deciding how to compare the models.
-We asked ChatGPT to walk us through the steps. It wrote code that compares three models by checking how far their predictions missed actual spending on past days. We kept this approach because spending patterns can vary by category. For example, someone may only buy groceries on Saturday and coffee every few days or so.
+We wanted a weighted moving average and a way to choose the best forecast for each spending category, and wanted help deciding how to compare the models. We asked ChatGPT to walk us through the steps. It wrote code that compares three models by checking how far their predictions missed actual spending on past days. We kept this approach because spending patterns can vary by category. For example, someone may only buy groceries on Saturday and coffee every few days or so.
 
 *CSV importing.*
 
